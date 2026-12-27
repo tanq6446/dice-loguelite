@@ -14,7 +14,7 @@ const state = {
   startPicksLeft: 3,
 };
 
-// ショップに並ぶアイテム一覧
+// ショップ・初期選択に並ぶ能力一覧
 const SHOP_POOL = [
   {
     id: "mult_up",
@@ -90,46 +90,82 @@ const PIP_MAP = {
   6: [1, 3, 4, 6, 7, 9],
 };
 
-// DOM要素
-const roundEl = document.getElementById("round-display");
-const coinsEl = document.getElementById("coins-display");
-const quotaEl = document.getElementById("quota-display");
-const rollsEl = document.getElementById("rolls-display");
-const handNameEl = document.getElementById("hand-name");
-const handDetailEl = document.getElementById("hand-detail");
-const activeRelicsEl = document.getElementById("active-relics");
-const bowlEl = document.querySelector(".bowl");
-const faceOddsListEl = document.getElementById("face-odds-list");
-const oddsListEl = document.getElementById("odds-list");
+// DOM要素（init内で確実に取得）
+let roundEl, coinsEl, coinsHudItemEl, quotaEl, rollsEl;
+let handNameEl, handDetailEl, activeRelicsEl, bowlEl;
+let faceOddsListEl, oddsListEl;
+let startSelectScreen, startItemsEl, selectRemainingEl;
+let playScreen, shopScreen, gameoverScreen;
+let rollBtn, nextRoundBtn, shopItemsEl, paidQuotaEl, shopCoinsEl;
+let rerollBtn, startNextBtn, gameoverMsgEl, restartBtn;
+let diceEls = [];
 
-const startSelectScreen = document.getElementById("start-select-screen");
-const startItemsEl = document.getElementById("start-items");
-const selectRemainingEl = document.getElementById("select-remaining");
+function init() {
+  roundEl = document.getElementById("round-display");
+  coinsEl = document.getElementById("coins-display");
+  coinsHudItemEl = document.getElementById("coins-hud-item");
+  quotaEl = document.getElementById("quota-display");
+  rollsEl = document.getElementById("rolls-display");
+  handNameEl = document.getElementById("hand-name");
+  handDetailEl = document.getElementById("hand-detail");
+  activeRelicsEl = document.getElementById("active-relics");
+  bowlEl = document.querySelector(".bowl");
+  faceOddsListEl = document.getElementById("face-odds-list");
+  oddsListEl = document.getElementById("odds-list");
 
-const playScreen = document.getElementById("play-screen");
-const shopScreen = document.getElementById("shop-screen");
-const gameoverScreen = document.getElementById("gameover-screen");
+  startSelectScreen = document.getElementById("start-select-screen");
+  startItemsEl = document.getElementById("start-items");
+  selectRemainingEl = document.getElementById("select-remaining");
 
-const rollBtn = document.getElementById("roll-btn");
-const nextRoundBtn = document.getElementById("next-round-btn");
-const shopItemsEl = document.getElementById("shop-items");
-const paidQuotaEl = document.getElementById("paid-quota");
-const shopCoinsEl = document.getElementById("shop-coins");
-const rerollBtn = document.getElementById("reroll-btn");
-const startNextBtn = document.getElementById("start-next-btn");
-const gameoverMsgEl = document.getElementById("gameover-msg");
-const restartBtn = document.getElementById("restart-btn");
+  playScreen = document.getElementById("play-screen");
+  shopScreen = document.getElementById("shop-screen");
+  gameoverScreen = document.getElementById("gameover-screen");
 
-const diceEls = [
-  document.getElementById("die-0"),
-  document.getElementById("die-1"),
-  document.getElementById("die-2"),
-];
+  rollBtn = document.getElementById("roll-btn");
+  nextRoundBtn = document.getElementById("next-round-btn");
+  shopItemsEl = document.getElementById("shop-items");
+  paidQuotaEl = document.getElementById("paid-quota");
+  shopCoinsEl = document.getElementById("shop-coins");
+  rerollBtn = document.getElementById("reroll-btn");
+  startNextBtn = document.getElementById("start-next-btn");
+  gameoverMsgEl = document.getElementById("gameover-msg");
+  restartBtn = document.getElementById("restart-btn");
+
+  diceEls = [
+    document.getElementById("die-0"),
+    document.getElementById("die-1"),
+    document.getElementById("die-2"),
+  ];
+
+  // イベント登録
+  rollBtn.addEventListener("click", handleRoll);
+  nextRoundBtn.addEventListener("click", openShopOrGameOver);
+  rerollBtn.addEventListener("click", () => {
+    if (state.coins < state.rerollCost) return;
+    state.coins -= state.rerollCost;
+    shopCoinsEl.textContent = state.coins;
+    renderShopItems();
+    updateHUD();
+  });
+  startNextBtn.addEventListener("click", startNextRound);
+  restartBtn.addEventListener("click", restartGame);
+
+  // 初期描画
+  renderDie(diceEls[0], 1);
+  renderDie(diceEls[1], 2);
+  renderDie(diceEls[2], 3);
+  renderRelics();
+  renderAllOdds();
+  updateHUD();
+  renderStartSelect();
+}
 
 // 初期能力の選択画面を描画する
 function renderStartSelect() {
   state.startPicksLeft = 3;
-  selectRemainingEl.textContent = state.startPicksLeft;
+  if (selectRemainingEl) {
+    selectRemainingEl.textContent = state.startPicksLeft;
+  }
 
   startSelectScreen.classList.remove("hidden");
   playScreen.classList.add("hidden");
@@ -145,7 +181,7 @@ function renderStartSelect() {
         <h3>${item.name}</h3>
         <p>${item.desc}</p>
       </div>
-      <button class="btn primary price-btn">選ぶ</button>
+      <button class="btn primary price-btn" type="button">選ぶ</button>
     `;
 
     const pickBtn = card.querySelector("button");
@@ -155,7 +191,6 @@ function renderStartSelect() {
       state.startPicksLeft -= 1;
       selectRemainingEl.textContent = state.startPicksLeft;
 
-      // 1回限りの能力は選んだらボタンを無効化
       if (item.once) {
         pickBtn.disabled = true;
         pickBtn.textContent = "選択済み";
@@ -280,14 +315,46 @@ function renderAllOdds() {
     .join("");
 }
 
-// コインが浮かび上がるエフェクト
-function showFloatingScore(text, color) {
+// 豪華なコイン取得エフェクト（スコア浮上＋光の波紋＋金貨パーティクル＋HUD発光）
+function triggerCoinEffect(earned, color) {
+  const scoreText = `${earned >= 0 ? "+" : ""}${earned}`;
   const el = document.createElement("div");
   el.className = "floating-score";
-  el.textContent = text;
+  el.textContent = scoreText;
   el.style.color = color;
   bowlEl.appendChild(el);
-  setTimeout(() => el.remove(), 900);
+  setTimeout(() => el.remove(), 1100);
+
+  if (earned <= 0) return;
+
+  // HUDのコイン表示をピカッと跳ねさせる
+  if (coinsHudItemEl) {
+    coinsHudItemEl.classList.remove("coin-pop");
+    void coinsHudItemEl.offsetWidth;
+    coinsHudItemEl.classList.add("coin-pop");
+  }
+
+  // 光の波紋リング
+  const ring = document.createElement("div");
+  ring.className = "burst-ring";
+  bowlEl.appendChild(ring);
+  setTimeout(() => ring.remove(), 700);
+
+  // 弾け飛ぶ金貨パーティクル（獲得額が多いほど豪華に）
+  const count = earned >= 200 ? 22 : earned >= 100 ? 14 : 8;
+  for (let i = 0; i < count; i++) {
+    const coin = document.createElement("div");
+    coin.className = "coin-particle";
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+    const dist = 70 + Math.random() * (earned >= 150 ? 130 : 85);
+    const tx = `${Math.cos(angle) * dist}px`;
+    const ty = `${Math.sin(angle) * dist - 20}px`;
+    coin.style.setProperty("--tx", tx);
+    coin.style.setProperty("--ty", ty);
+    coin.style.animationDelay = `${Math.random() * 0.08}s`;
+    bowlEl.appendChild(coin);
+    setTimeout(() => coin.remove(), 950);
+  }
 }
 
 function rollSingleDie() {
@@ -306,7 +373,7 @@ function evaluateHand(dice) {
     return { name: "ピンゾロ！", base, color: "#ff5c5c" };
   }
   if (a === b && b === c) {
-    return { name: `${a}のゾロ目！`, base: 150 + a * 20, color: "#e5a93c" };
+    return { name: `${a}のゾロ目！`, base: 150 + a * 20, color: "#ffd56b" };
   }
   if (a === 4 && b === 5 && c === 6) {
     return { name: "シゴロ！", base: 120, color: "#52c47c" };
@@ -358,8 +425,7 @@ function handleRoll() {
     handNameEl.style.color = result.color;
     handDetailEl.textContent = `基礎 ${result.base} × 倍率 ${state.baseMult.toFixed(1)} = ${earned >= 0 ? "+" : ""}${earned} コイン`;
 
-    const scoreText = `${earned >= 0 ? "+" : ""}${earned}`;
-    showFloatingScore(scoreText, result.color);
+    triggerCoinEffect(earned, result.color);
 
     if (earned >= 100) {
       bowlEl.classList.remove("glow-good");
@@ -413,7 +479,7 @@ function renderShopItems() {
         <h3>${item.name}</h3>
         <p>${item.desc}</p>
       </div>
-      <button class="btn primary price-btn">${item.cost} コインで購入</button>
+      <button class="btn primary price-btn" type="button">${item.cost} コインで購入</button>
     `;
 
     const buyBtn = card.querySelector("button");
@@ -479,23 +545,4 @@ function restartGame() {
   renderStartSelect();
 }
 
-rollBtn.addEventListener("click", handleRoll);
-nextRoundBtn.addEventListener("click", openShopOrGameOver);
-rerollBtn.addEventListener("click", () => {
-  if (state.coins < state.rerollCost) return;
-  state.coins -= state.rerollCost;
-  shopCoinsEl.textContent = state.coins;
-  renderShopItems();
-  updateHUD();
-});
-startNextBtn.addEventListener("click", startNextRound);
-restartBtn.addEventListener("click", restartGame);
-
-// 初期描画
-renderDie(diceEls[0], 1);
-renderDie(diceEls[1], 2);
-renderDie(diceEls[2], 3);
-renderRelics();
-renderAllOdds();
-updateHUD();
-renderStartSelect();
+document.addEventListener("DOMContentLoaded", init);
