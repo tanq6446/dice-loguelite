@@ -8,13 +8,14 @@ const state = {
   hifumiReverse: false,
   pinzoroBonus: 0,
   menashiBonus: 0,
-  weightedSix: false,
+  // 各目(1〜6)の出やすさ重み（初期はすべて1）
+  faceWeights: [0, 1, 1, 1, 1, 1, 1],
   relics: [],
   rerollCost: 15,
   startPicksLeft: 3,
 };
 
-// ショップ・初期選択に並ぶ能力一覧
+// ショップ・初期選択に並ぶ能力一覧（1〜6すべての細工サイコロを含む）
 const SHOP_POOL = [
   {
     id: "mult_up",
@@ -67,17 +68,17 @@ const SHOP_POOL = [
       addRelic("残念賞");
     },
   },
-  {
-    id: "weighted_six",
-    name: "細工サイコロ(6)",
-    desc: "「6」が出る確率が32%にアップ",
-    cost: 70,
-    once: true,
+  // 1〜6すべての目の確率アップ能力
+  ...[1, 2, 3, 4, 5, 6].map((face) => ({
+    id: `weighted_${face}`,
+    name: `細工サイコロ(${face})`,
+    desc: `「${face}」の目が出やすくなる（重ねがけ可）`,
+    cost: face === 1 ? 80 : 65,
     apply: () => {
-      state.weightedSix = true;
-      addRelic("細工サイコロ(6)");
+      state.faceWeights[face] += 1.2;
+      addRelic(`細工サイコロ(${face})`);
     },
-  },
+  })),
 ];
 
 // サイコロの目の配置マップ（3x3グリッド）
@@ -90,10 +91,10 @@ const PIP_MAP = {
   6: [1, 3, 4, 6, 7, 9],
 };
 
-// DOM要素（init内で確実に取得）
+// DOM要素
 let roundEl, coinsEl, coinsHudItemEl, quotaEl, rollsEl;
-let handNameEl, handDetailEl, activeRelicsEl, bowlEl;
-let faceOddsListEl, oddsListEl;
+let handNameEl, handDetailEl, earnedBannerEl, earnedAmountEl;
+let activeRelicsEl, bowlEl, faceOddsListEl, oddsListEl;
 let startSelectScreen, startItemsEl, selectRemainingEl;
 let playScreen, shopScreen, gameoverScreen;
 let rollBtn, nextRoundBtn, shopItemsEl, paidQuotaEl, shopCoinsEl;
@@ -108,6 +109,8 @@ function init() {
   rollsEl = document.getElementById("rolls-display");
   handNameEl = document.getElementById("hand-name");
   handDetailEl = document.getElementById("hand-detail");
+  earnedBannerEl = document.getElementById("earned-banner");
+  earnedAmountEl = document.getElementById("earned-amount");
   activeRelicsEl = document.getElementById("active-relics");
   bowlEl = document.querySelector(".bowl");
   faceOddsListEl = document.getElementById("face-odds-list");
@@ -137,7 +140,6 @@ function init() {
     document.getElementById("die-2"),
   ];
 
-  // イベント登録
   rollBtn.addEventListener("click", handleRoll);
   nextRoundBtn.addEventListener("click", openShopOrGameOver);
   rerollBtn.addEventListener("click", () => {
@@ -150,7 +152,6 @@ function init() {
   startNextBtn.addEventListener("click", startNextRound);
   restartBtn.addEventListener("click", restartGame);
 
-  // 初期描画
   renderDie(diceEls[0], 1);
   renderDie(diceEls[1], 2);
   renderDie(diceEls[2], 3);
@@ -160,12 +161,36 @@ function init() {
   renderStartSelect();
 }
 
+// 初期能力カードを選んだ時の豪華なエフェクト
+function triggerPickEffect(card) {
+  card.classList.remove("picked-fx");
+  void card.offsetWidth;
+  card.classList.add("picked-fx");
+
+  // 光の波紋リング
+  const ring = document.createElement("div");
+  ring.className = "burst-ring";
+  card.appendChild(ring);
+  setTimeout(() => ring.remove(), 650);
+
+  // キラキラのパーティクルを四方に弾けさせる
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const spark = document.createElement("div");
+    spark.className = "spark-particle";
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+    const dist = 55 + Math.random() * 65;
+    spark.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    spark.style.setProperty("--ty", `${Math.sin(angle) * dist}px`);
+    card.appendChild(spark);
+    setTimeout(() => spark.remove(), 680);
+  }
+}
+
 // 初期能力の選択画面を描画する
 function renderStartSelect() {
   state.startPicksLeft = 3;
-  if (selectRemainingEl) {
-    selectRemainingEl.textContent = state.startPicksLeft;
-  }
+  selectRemainingEl.textContent = state.startPicksLeft;
 
   startSelectScreen.classList.remove("hidden");
   playScreen.classList.add("hidden");
@@ -187,9 +212,13 @@ function renderStartSelect() {
     const pickBtn = card.querySelector("button");
     pickBtn.addEventListener("click", () => {
       if (state.startPicksLeft <= 0) return;
+
       item.apply();
       state.startPicksLeft -= 1;
       selectRemainingEl.textContent = state.startPicksLeft;
+
+      // 選んだエフェクトを発火
+      triggerPickEffect(card);
 
       if (item.once) {
         pickBtn.disabled = true;
@@ -197,16 +226,21 @@ function renderStartSelect() {
       }
 
       if (state.startPicksLeft === 0) {
-        state.rollsLeft = state.maxRolls;
-        startSelectScreen.classList.add("hidden");
-        playScreen.classList.remove("hidden");
-        nextRoundBtn.classList.add("hidden");
-        rollBtn.disabled = false;
+        // 全ボタンをロックし、エフェクトの余韻のあとプレイ画面へ
+        startItemsEl.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        setTimeout(() => {
+          state.rollsLeft = state.maxRolls;
+          startSelectScreen.classList.add("hidden");
+          playScreen.classList.remove("hidden");
+          nextRoundBtn.classList.add("hidden");
+          rollBtn.disabled = false;
 
-        handNameEl.textContent = "ゲームスタート！";
-        handNameEl.style.color = "#e5a93c";
-        handDetailEl.textContent = `初期能力：${state.relics.join(" / ")}`;
-        updateHUD();
+          handNameEl.textContent = "ゲームスタート！";
+          handNameEl.style.color = "#e5a93c";
+          updateEarnedBanner(0, false);
+          handDetailEl.textContent = `初期能力：${state.relics.join(" / ")}`;
+          updateHUD();
+        }, 450);
       }
     });
 
@@ -244,25 +278,53 @@ function updateHUD() {
   rollsEl.textContent = state.rollsLeft;
 }
 
-// 現在の設定（細工サイコロの有無など）から各目の確率を返す
-function getFaceProbabilities() {
-  if (state.weightedSix) {
-    const p6 = 0.32;
-    const pOther = (1 - p6) / 5;
-    return [0, pOther, pOther, pOther, pOther, pOther, p6];
+// 獲得コインバナーの更新（ひと目で分かるように大きく強調）
+function updateEarnedBanner(earned, animate = true) {
+  earnedBannerEl.classList.remove("gain", "loss", "pop");
+  if (earned > 0) {
+    earnedAmountEl.textContent = `+${earned} コイン`;
+    earnedBannerEl.classList.add("gain");
+  } else if (earned < 0) {
+    earnedAmountEl.textContent = `${earned} コイン`;
+    earnedBannerEl.classList.add("loss");
+  } else {
+    earnedAmountEl.textContent = `±0 コイン`;
   }
-  const p = 1 / 6;
-  return [0, p, p, p, p, p, p];
+  if (animate) {
+    void earnedBannerEl.offsetWidth;
+    earnedBannerEl.classList.add("pop");
+  }
 }
 
-// 右側パネル：各目の確率 ＋ 役の確率をまとめて描画
+// 各目の重みから正確な確率（合計1.0）を計算
+function getFaceProbabilities() {
+  let total = 0;
+  for (let f = 1; f <= 6; f++) total += state.faceWeights[f];
+  const probs = [0];
+  for (let f = 1; f <= 6; f++) probs.push(state.faceWeights[f] / total);
+  return probs;
+}
+
+// 重み付きサイコロを1個振る
+function rollSingleDie() {
+  const probs = getFaceProbabilities();
+  const r = Math.random();
+  let acc = 0;
+  for (let f = 1; f <= 6; f++) {
+    acc += probs[f];
+    if (r <= acc) return f;
+  }
+  return 6;
+}
+
+// 右側パネル：各目の確率 ＋ 役の確率をリアルタイム描画
 function renderAllOdds() {
   const probs = getFaceProbabilities();
 
   let faceHtml = "";
   for (let face = 1; face <= 6; face++) {
     const pct = probs[face] * 100;
-    const barWidth = Math.min(100, (pct / 40) * 100);
+    const barWidth = Math.min(100, (pct / 45) * 100);
     faceHtml += `
       <div class="face-odds-row">
         <span class="face-badge${face === 1 ? " pin" : ""}">${face}</span>
@@ -315,53 +377,41 @@ function renderAllOdds() {
     .join("");
 }
 
-// 豪華なコイン取得エフェクト（スコア浮上＋光の波紋＋金貨パーティクル＋HUD発光）
+// 豪華なコイン取得エフェクト
 function triggerCoinEffect(earned, color) {
-  const scoreText = `${earned >= 0 ? "+" : ""}${earned}`;
+  const scoreText = `${earned >= 0 ? "+" : ""}${earned} コイン`;
   const el = document.createElement("div");
   el.className = "floating-score";
   el.textContent = scoreText;
   el.style.color = color;
   bowlEl.appendChild(el);
-  setTimeout(() => el.remove(), 1100);
+  setTimeout(() => el.remove(), 1150);
 
   if (earned <= 0) return;
 
-  // HUDのコイン表示をピカッと跳ねさせる
   if (coinsHudItemEl) {
     coinsHudItemEl.classList.remove("coin-pop");
     void coinsHudItemEl.offsetWidth;
     coinsHudItemEl.classList.add("coin-pop");
   }
 
-  // 光の波紋リング
   const ring = document.createElement("div");
   ring.className = "burst-ring";
   bowlEl.appendChild(ring);
   setTimeout(() => ring.remove(), 700);
 
-  // 弾け飛ぶ金貨パーティクル（獲得額が多いほど豪華に）
   const count = earned >= 200 ? 22 : earned >= 100 ? 14 : 8;
   for (let i = 0; i < count; i++) {
     const coin = document.createElement("div");
     coin.className = "coin-particle";
     const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
     const dist = 70 + Math.random() * (earned >= 150 ? 130 : 85);
-    const tx = `${Math.cos(angle) * dist}px`;
-    const ty = `${Math.sin(angle) * dist - 20}px`;
-    coin.style.setProperty("--tx", tx);
-    coin.style.setProperty("--ty", ty);
+    coin.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    coin.style.setProperty("--ty", `${Math.sin(angle) * dist - 20}px`);
     coin.style.animationDelay = `${Math.random() * 0.08}s`;
     bowlEl.appendChild(coin);
     setTimeout(() => coin.remove(), 950);
   }
-}
-
-function rollSingleDie() {
-  if (state.weightedSix && Math.random() < 0.32) {
-    return 6;
-  }
-  return Math.floor(Math.random() * 6) + 1;
 }
 
 function evaluateHand(dice) {
@@ -423,7 +473,8 @@ function handleRoll() {
 
     handNameEl.textContent = result.name;
     handNameEl.style.color = result.color;
-    handDetailEl.textContent = `基礎 ${result.base} × 倍率 ${state.baseMult.toFixed(1)} = ${earned >= 0 ? "+" : ""}${earned} コイン`;
+    updateEarnedBanner(earned, true);
+    handDetailEl.textContent = `内訳：基礎 ${result.base} × 倍率 ${state.baseMult.toFixed(1)}`;
 
     triggerCoinEffect(earned, result.color);
 
@@ -489,6 +540,7 @@ function renderShopItems() {
       if (state.coins < item.cost) return;
       state.coins -= item.cost;
       item.apply();
+      triggerPickEffect(card);
       buyBtn.disabled = true;
       buyBtn.textContent = "購入済み";
       shopCoinsEl.textContent = state.coins;
@@ -522,6 +574,7 @@ function startNextRound() {
 
   handNameEl.textContent = `ラウンド ${state.round} 開始！`;
   handNameEl.style.color = "#f5efe6";
+  updateEarnedBanner(0, false);
   handDetailEl.textContent = `次のノルマは ${state.quota} コイン`;
   updateHUD();
 }
@@ -536,7 +589,7 @@ function restartGame() {
   state.hifumiReverse = false;
   state.pinzoroBonus = 0;
   state.menashiBonus = 0;
-  state.weightedSix = false;
+  state.faceWeights = [0, 1, 1, 1, 1, 1, 1];
   state.relics = [];
 
   renderRelics();
