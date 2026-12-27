@@ -121,6 +121,24 @@ const diceEls = [
   document.getElementById("die-2"),
 ];
 
+// ゲーム開始時にランダムで能力を3つ付与する
+function grantStartingRelics(count = 3) {
+  const picked = [];
+  for (let i = 0; i < count; i++) {
+    const candidates = SHOP_POOL.filter(
+      (item) => !(item.once && state.relics.includes(item.name))
+    );
+    if (candidates.length === 0) break;
+    const choice = candidates[Math.floor(Math.random() * candidates.length)];
+    choice.apply();
+    picked.push(choice.name);
+  }
+  state.rollsLeft = state.maxRolls;
+  handNameEl.textContent = "初期能力を3つ獲得！";
+  handNameEl.style.color = "#e5a93c";
+  handDetailEl.textContent = `獲得：${picked.join(" / ")}`;
+}
+
 function addRelic(name) {
   state.relics.push(name);
   renderRelics();
@@ -430,11 +448,9 @@ function restartGame() {
   nextRoundBtn.classList.add("hidden");
   rollBtn.disabled = false;
 
-  handNameEl.textContent = "サイコロを振ろう！";
-  handNameEl.style.color = "#f5efe6";
-  handDetailEl.textContent = "1ラウンドに決められた回数だけ振ってノルマを目指せ";
   renderRelics();
   renderAllOdds();
+  grantStartingRelics(3);
   updateHUD();
 }
 
@@ -454,6 +470,7 @@ restartBtn.addEventListener("click", restartGame);
 renderDie(diceEls[0], 1);
 renderDie(diceEls[1], 2);
 renderDie(diceEls[2], 3);
-updateHUD();
 renderRelics();
 renderAllOdds();
+grantStartingRelics(3);
+updateHUD();
