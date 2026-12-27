@@ -79,6 +79,16 @@ const SHOP_POOL = [
   },
 ];
 
+// サイコロの目の配置マップ（3x3グリッド）
+const PIP_MAP = {
+  1: [5],
+  2: [1, 9],
+  3: [1, 5, 9],
+  4: [1, 3, 7, 9],
+  5: [1, 3, 5, 7, 9],
+  6: [1, 3, 4, 6, 7, 9],
+};
+
 // DOM要素
 const roundEl = document.getElementById("round-display");
 const coinsEl = document.getElementById("coins-display");
@@ -87,6 +97,8 @@ const rollsEl = document.getElementById("rolls-display");
 const handNameEl = document.getElementById("hand-name");
 const handDetailEl = document.getElementById("hand-detail");
 const activeRelicsEl = document.getElementById("active-relics");
+const bowlEl = document.querySelector(".bowl");
+const oddsListEl = document.getElementById("odds-list");
 
 const playScreen = document.getElementById("play-screen");
 const shopScreen = document.getElementById("shop-screen");
@@ -111,6 +123,7 @@ const diceEls = [
 function addRelic(name) {
   state.relics.push(name);
   renderRelics();
+  renderOdds();
 }
 
 function renderRelics() {
@@ -123,11 +136,82 @@ function renderRelics() {
     .join("");
 }
 
+function renderDie(el, value) {
+  const positions = PIP_MAP[value] || [5];
+  el.innerHTML = positions
+    .map((pos) => `<span class="pip pos-${pos}${value === 1 ? " red" : ""}"></span>`)
+    .join("");
+}
+
 function updateHUD() {
   roundEl.textContent = state.round;
   coinsEl.textContent = state.coins;
   quotaEl.textContent = state.quota;
   rollsEl.textContent = state.rollsLeft;
+}
+
+// 現在の設定（細工サイコロの有無など）から各目の確率を返す
+function getFaceProbabilities() {
+  if (state.weightedSix) {
+    const p6 = 0.32;
+    const pOther = (1 - p6) / 5;
+    return [0, pOther, pOther, pOther, pOther, pOther, p6];
+  }
+  const p = 1 / 6;
+  return [0, p, p, p, p, p, p];
+}
+
+// 3個の全通り(6×6×6=216通り)から役の確率を正確に計算して表示
+function renderOdds() {
+  const probs = getFaceProbabilities();
+  const totals = {
+    pinzoro: 0,
+    zorome: 0,
+    shigoro: 0,
+    normal: 0,
+    hifumi: 0,
+    menashi: 0,
+  };
+
+  for (let i = 1; i <= 6; i++) {
+    for (let j = 1; j <= 6; j++) {
+      for (let k = 1; k <= 6; k++) {
+        const p = probs[i] * probs[j] * probs[k];
+        const [a, b, c] = [i, j, k].sort((x, y) => x - y);
+
+        if (a === 1 && b === 1 && c === 1) totals.pinzoro += p;
+        else if (a === b && b === c) totals.zorome += p;
+        else if (a === 4 && b === 5 && c === 6) totals.shigoro += p;
+        else if (a === 1 && b === 2 && c === 3) totals.hifumi += p;
+        else if (a === b || b === c) totals.normal += p;
+        else totals.menashi += p;
+      }
+    }
+  }
+
+  const fmt = (v) => `${(v * 100).toFixed(2)}%`;
+  const items = [
+    ["ピンゾロ", fmt(totals.pinzoro)],
+    ["ゾロ目(2-6)", fmt(totals.zorome)],
+    ["シゴロ", fmt(totals.shigoro)],
+    ["通常の目", fmt(totals.normal)],
+    [state.hifumiReverse ? "ヒフミ返し" : "ヒフミ", fmt(totals.hifumi)],
+    ["目なし", fmt(totals.menashi)],
+  ];
+
+  oddsListEl.innerHTML = items
+    .map(([label, pct]) => `<div class="odds-item"><span>${label}</span><strong>${pct}</strong></div>`)
+    .join("");
+}
+
+// コインが浮かび上がるエフェクト
+function showFloatingScore(text, color) {
+  const el = document.createElement("div");
+  el.className = "floating-score";
+  el.textContent = text;
+  el.style.color = color;
+  bowlEl.appendChild(el);
+  setTimeout(() => el.remove(), 900);
 }
 
 function rollSingleDie() {
@@ -180,12 +264,20 @@ function handleRoll() {
   rollBtn.disabled = true;
   diceEls.forEach((el) => el.classList.add("rolling"));
 
+  // 振っている間に目をランダムに切り替える演出
+  const spinTimer = setInterval(() => {
+    diceEls.forEach((el) => {
+      renderDie(el, Math.floor(Math.random() * 6) + 1);
+    });
+  }, 60);
+
   setTimeout(() => {
+    clearInterval(spinTimer);
+
     const dice = [rollSingleDie(), rollSingleDie(), rollSingleDie()];
     diceEls.forEach((el, i) => {
-      el.textContent = dice[i];
+      renderDie(el, dice[i]);
       el.classList.remove("rolling");
-      el.classList.toggle("pin", dice[i] === 1);
     });
 
     const result = evaluateHand(dice);
@@ -197,6 +289,18 @@ function handleRoll() {
     handNameEl.style.color = result.color;
     handDetailEl.textContent = `基礎 ${result.base} × 倍率 ${state.baseMult.toFixed(1)} = ${earned >= 0 ? "+" : ""}${earned} コイン`;
 
+    // エフェクト発火
+    const scoreText = `${earned >= 0 ? "+" : ""}${earned}`;
+    showFloatingScore(scoreText, result.color);
+
+    if (earned >= 100) {
+      bowlEl.classList.remove("glow-good");
+      playScreen.classList.remove("shake");
+      void bowlEl.offsetWidth; // アニメーション再再生用
+      bowlEl.classList.add("glow-good");
+      playScreen.classList.add("shake");
+    }
+
     updateHUD();
 
     if (state.rollsLeft === 0) {
@@ -204,7 +308,7 @@ function handleRoll() {
     } else {
       rollBtn.disabled = false;
     }
-  }, 180);
+  }, 420);
 }
 
 function openShopOrGameOver() {
@@ -310,6 +414,7 @@ function restartGame() {
   handNameEl.style.color = "#f5efe6";
   handDetailEl.textContent = "1ラウンドに決められた回数だけ振ってノルマを目指せ";
   renderRelics();
+  renderOdds();
   updateHUD();
 }
 
@@ -325,5 +430,10 @@ rerollBtn.addEventListener("click", () => {
 startNextBtn.addEventListener("click", startNextRound);
 restartBtn.addEventListener("click", restartGame);
 
+// 初期描画
+renderDie(diceEls[0], 1);
+renderDie(diceEls[1], 2);
+renderDie(diceEls[2], 3);
 updateHUD();
 renderRelics();
+renderOdds();
