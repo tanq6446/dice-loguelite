@@ -7,83 +7,96 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app">
-    <header class="hud">
-      <div class="hud-item">
-        <span class="label">ラウンド</span>
-        <span id="round-display" class="value">1</span>
-      </div>
-      <div class="hud-item">
-        <span class="label">所持コイン</span>
-        <span id="coins-display" class="value">0</span>
-      </div>
-      <div class="hud-item">
-        <span class="label">ノルマ</span>
-        <span id="quota-display" class="value">100</span>
-      </div>
-      <div class="hud-item">
-        <span class="label">残り投擲</span>
-        <span id="rolls-display" class="value">3</span>
-      </div>
-    </header>
+  <div class="layout">
+    <!-- 左：メインゲームエリア -->
+    <div class="app">
+      <header class="hud">
+        <div class="hud-item">
+          <span class="label">ラウンド</span>
+          <span id="round-display" class="value">1</span>
+        </div>
+        <div class="hud-item">
+          <span class="label">所持コイン</span>
+          <span id="coins-display" class="value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="label">ノルマ</span>
+          <span id="quota-display" class="value">100</span>
+        </div>
+        <div class="hud-item">
+          <span class="label">残り投擲</span>
+          <span id="rolls-display" class="value">3</span>
+        </div>
+      </header>
 
-    <main>
-      <!-- プレイ画面 -->
-      <section id="play-screen" class="panel">
-        <div class="bowl">
-          <div class="dice-container">
-            <div id="die-0" class="die"></div>
-            <div id="die-1" class="die"></div>
-            <div id="die-2" class="die"></div>
+      <main>
+        <!-- プレイ画面 -->
+        <section id="play-screen" class="panel">
+          <div class="bowl">
+            <div class="dice-container">
+              <div id="die-0" class="die"></div>
+              <div id="die-1" class="die"></div>
+              <div id="die-2" class="die"></div>
+            </div>
           </div>
-        </div>
 
-        <div class="result-area">
-          <p id="hand-name" class="hand-name">サイコロを振ろう！</p>
-          <p id="hand-detail" class="hand-detail">1ラウンドに決められた回数だけ振ってノルマを目指せ</p>
-        </div>
+          <div class="result-area">
+            <p id="hand-name" class="hand-name">サイコロを振ろう！</p>
+            <p id="hand-detail" class="hand-detail">1ラウンドに決められた回数だけ振ってノルマを目指せ</p>
+          </div>
 
-        <div class="actions">
-          <button id="roll-btn" class="btn primary">サイコロを振る</button>
-          <button id="next-round-btn" class="btn secondary hidden">精算してショップへ</button>
-        </div>
+          <div class="actions">
+            <button id="roll-btn" class="btn primary">サイコロを振る</button>
+            <button id="next-round-btn" class="btn secondary hidden">精算してショップへ</button>
+          </div>
 
-        <div class="relics-bar">
-          <span class="label">所持お守り / 強化：</span>
-          <div id="active-relics" class="relic-tags">なし</div>
-        </div>
+          <div class="relics-bar">
+            <span class="label">所持お守り / 強化：</span>
+            <div id="active-relics" class="relic-tags">なし</div>
+          </div>
+        </section>
 
-        <div class="odds-bar">
-          <span class="label">現在の役確率（3個投げた時）：</span>
-          <div id="odds-list" class="odds-grid"></div>
-        </div>
-      </section>
+        <!-- ショップ画面 -->
+        <section id="shop-screen" class="panel hidden">
+          <h2>ショップ（強化・能力開放）</h2>
+          <p class="shop-sub">
+            ノルマ <strong id="paid-quota">0</strong> を支払い済み。
+            余った <strong id="shop-coins">0</strong> コインで強化しよう！
+          </p>
 
-      <!-- ショップ画面 -->
-      <section id="shop-screen" class="panel hidden">
-        <h2>ショップ（強化・能力開放）</h2>
-        <p class="shop-sub">
-          ノルマ <strong id="paid-quota">0</strong> を支払い済み。
-          余った <strong id="shop-coins">0</strong> コインで強化しよう！
-        </p>
+          <div id="shop-items" class="shop-grid"></div>
 
-        <div id="shop-items" class="shop-grid"></div>
+          <div class="actions">
+            <button id="reroll-btn" class="btn outline">品揃えを入れ替え (15)</button>
+            <button id="start-next-btn" class="btn primary">次のラウンドへ</button>
+          </div>
+        </section>
 
-        <div class="actions">
-          <button id="reroll-btn" class="btn outline">品揃えを入れ替え (15)</button>
-          <button id="start-next-btn" class="btn primary">次のラウンドへ</button>
-        </div>
-      </section>
+        <!-- ゲームオーバー画面 -->
+        <section id="gameover-screen" class="panel hidden">
+          <h2>ノルマ未達…</h2>
+          <p id="gameover-msg" class="hand-detail"></p>
+          <div class="actions">
+            <button id="restart-btn" class="btn primary">最初からやり直す</button>
+          </div>
+        </section>
+      </main>
+    </div>
 
-      <!-- ゲームオーバー画面 -->
-      <section id="gameover-screen" class="panel hidden">
-        <h2>ノルマ未達…</h2>
-        <p id="gameover-msg" class="hand-detail"></p>
-        <div class="actions">
-          <button id="restart-btn" class="btn primary">最初からやり直す</button>
-        </div>
-      </section>
-    </main>
+    <!-- 右：常時表示の確率パネル -->
+    <aside class="stats-panel panel">
+      <h3>確率データ（常時表示）</h3>
+
+      <div class="stats-section">
+        <p class="stats-title">1個の目の出る確率</p>
+        <div id="face-odds-list" class="face-odds-list"></div>
+      </div>
+
+      <div class="stats-section">
+        <p class="stats-title">役の出る確率（3個投げた時）</p>
+        <div id="odds-list" class="odds-list"></div>
+      </div>
+    </aside>
   </div>
 
   <script src="script.js"></script>
