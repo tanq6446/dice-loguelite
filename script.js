@@ -15,11 +15,11 @@ const state = {
   quotaDiscount: 1,
   comboBonus: 0,
   comboCount: 0,
-  luckyCoins: 0,
   faceWeights: [0, 1, 1, 1, 1, 1, 1],
   relics: [],
-  rerollCost: 15,
-  startStep: 1, // 1〜3回目
+  baseRerollCost: 15, // ラウンド開始時の基本リロール費用
+  rerollCost: 15,     // 現在のリロール費用
+  startStep: 1,
   isTransitioning: false,
 };
 
@@ -173,10 +173,14 @@ const SHOP_POOL = [
   {
     id: "reroll_discount",
     name: "お得意様証",
-    desc: "ショップ入れ替え費用 -5コイン",
+    desc: "ショップ入れ替えの基本費用 -5コイン",
     cost: 35,
     apply: () => {
+      state.baseRerollCost = Math.max(0, state.baseRerollCost - 5);
       state.rerollCost = Math.max(0, state.rerollCost - 5);
+      if (rerollBtn) {
+        updateRerollButton();
+      }
       addRelic("お得意様証");
     },
   },
@@ -220,6 +224,11 @@ let playScreen, shopScreen, gameoverScreen, screenFlashEl;
 let rollBtn, nextRoundBtn, shopItemsEl, paidQuotaEl, shopCoinsEl;
 let rerollBtn, startNextBtn, gameoverMsgEl, restartBtn;
 let diceEls = [];
+
+// 次のリロール費用を計算（1.5倍 ＋ ラウンド×10 でどんどん跳ね上がる）
+function getNextRerollCost(currentCost) {
+  return Math.ceil((currentCost * 1.5 + state.round * 10) / 5) * 5;
+}
 
 function init() {
   screenFlashEl = document.getElementById("screen-flash");
@@ -267,8 +276,10 @@ function init() {
   rerollBtn.addEventListener("click", () => {
     if (state.coins < state.rerollCost) return;
     state.coins -= state.rerollCost;
+    state.rerollCost = getNextRerollCost(state.rerollCost);
     shopCoinsEl.textContent = state.coins;
     renderShopItems();
+    updateRerollButton();
     updateHUD();
   });
   startNextBtn.addEventListener("click", startNextRound);
@@ -283,14 +294,18 @@ function init() {
   startDraftPhase();
 }
 
-// 画面全体のフラッシュ演出
+function updateRerollButton() {
+  const nextCost = getNextRerollCost(state.rerollCost);
+  rerollBtn.textContent = `品揃えを入れ替え (${state.rerollCost} / 次${nextCost})`;
+  rerollBtn.disabled = state.coins < state.rerollCost;
+}
+
 function triggerScreenFlash() {
   screenFlashEl.classList.remove("active");
   void screenFlashEl.offsetWidth;
   screenFlashEl.classList.add("active");
 }
 
-// カード選択時の豪華エフェクト
 function triggerPickEffect(card) {
   card.classList.remove("picked-fx");
   void card.offsetWidth;
@@ -324,7 +339,6 @@ function startDraftPhase() {
   renderStartChoices();
 }
 
-// ランダムな3つから1つ選ぶ画面を1回分描画
 function renderStartChoices() {
   selectStepEl.textContent = `${state.startStep} / 3`;
   startPickedRelicsEl.innerHTML = state.relics.length
@@ -354,13 +368,11 @@ function renderStartChoices() {
       if (state.isTransitioning) return;
       state.isTransitioning = true;
 
-      // 選んだカードのボタンを即座に「獲得！」に変更
       pickBtn.textContent = "✨ 獲得！";
       pickBtn.disabled = true;
       pickBtn.classList.remove("primary");
       pickBtn.classList.add("secondary");
 
-      // 他の2枚を暗くして無効化
       startItemsEl.querySelectorAll(".shop-card").forEach((c) => {
         if (c !== card) {
           c.classList.add("dimmed");
@@ -708,9 +720,10 @@ function openShopOrGameOver() {
   }
 
   state.coins -= state.quota;
+  state.rerollCost = state.baseRerollCost;
   paidQuotaEl.textContent = state.quota;
   shopCoinsEl.textContent = state.coins;
-  rerollBtn.textContent = `品揃えを入れ替え (${state.rerollCost})`;
+  updateRerollButton();
 
   playScreen.classList.add("hidden");
   shopScreen.classList.remove("hidden");
@@ -752,6 +765,7 @@ function renderShopItems() {
       shopCoinsEl.textContent = state.coins;
       updateHUD();
       refreshBuyButtons();
+      updateRerollButton();
     });
 
     card.dataset.cost = item.cost;
@@ -770,8 +784,9 @@ function refreshBuyButtons() {
 
 function startNextRound() {
   state.round += 1;
-  const growth = Math.max(1.15, 1.6 * state.quotaDiscount);
-  state.quota = Math.round(state.quota * growth + 30);
+  // ノルマ上昇率をさらにアップ（2.4倍 + 80）
+  const growth = Math.max(1.3, 2.4 * state.quotaDiscount);
+  state.quota = Math.round(state.quota * growth + 80);
   state.rollsLeft = state.maxRolls;
   state.comboCount = 0;
 
@@ -806,6 +821,7 @@ function restartGame() {
   state.comboCount = 0;
   state.faceWeights = [0, 1, 1, 1, 1, 1, 1];
   state.relics = [];
+  state.baseRerollCost = 15;
   state.rerollCost = 15;
 
   renderRelics();
