@@ -4,9 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>チンチロ・ローグライト</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
+  <div id="screen-flash" class="screen-flash"></div>
+
   <div class="layout">
     <!-- 左：メインゲームエリア -->
     <div class="app">
@@ -30,14 +32,17 @@
       </header>
 
       <main>
-        <!-- 初期能力選択画面 -->
+        <!-- 初期能力選択画面（ランダム3択 × 3回） -->
         <section id="start-select-screen" class="panel">
-          <h2>初期能力を3つ選ぼう！</h2>
+          <h2>初期能力を3回選ぼう！</h2>
           <p class="shop-sub">
-            好きな能力を3つ選んでからゲームスタート
-            （あと <strong id="select-remaining">3</strong> つ）
+            ランダムな3つから1つを選択（<strong id="select-step">1 / 3</strong> 回目）
           </p>
           <div id="start-items" class="shop-grid"></div>
+          <div class="relics-bar">
+            <span class="label">選んだ能力：</span>
+            <div id="start-picked-relics" class="relic-tags">まだなし</div>
+          </div>
         </section>
 
         <!-- プレイ画面 -->
@@ -52,7 +57,6 @@
 
           <div class="result-area">
             <p id="hand-name" class="hand-name">サイコロを振ろう！</p>
-            <!-- 獲得コインを大きく分かりやすく表示するバナー -->
             <div id="earned-banner" class="earned-banner">
               <span class="earned-label">今回の獲得：</span>
               <strong id="earned-amount" class="earned-amount">±0 コイン</strong>
@@ -114,6 +118,6 @@
     </aside>
   </div>
 
-  <script src="script.js?v=3"></script>
+  <script src="script.js?v=4"></script>
 </body>
 </html>
