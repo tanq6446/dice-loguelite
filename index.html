@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>チンチロ・ローグライト</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <div class="layout">
@@ -52,6 +52,11 @@
 
           <div class="result-area">
             <p id="hand-name" class="hand-name">サイコロを振ろう！</p>
+            <!-- 獲得コインを大きく分かりやすく表示するバナー -->
+            <div id="earned-banner" class="earned-banner">
+              <span class="earned-label">今回の獲得：</span>
+              <strong id="earned-amount" class="earned-amount">±0 コイン</strong>
+            </div>
             <p id="hand-detail" class="hand-detail">1ラウンドに決められた回数だけ振ってノルマを目指せ</p>
           </div>
 
@@ -109,6 +114,6 @@
     </aside>
   </div>
 
-  <script src="script.js?v=2"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>
