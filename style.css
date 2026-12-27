@@ -166,18 +166,71 @@ body {
 
 .result-area {
   text-align: center;
-  min-height: 68px;
+  min-height: 98px;
   margin-bottom: 18px;
 }
 
 .hand-name {
   font-size: 24px;
   font-weight: bold;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+/* 獲得コインを大きく分かりやすく表示するバナー */
+.earned-banner {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  background: #1a1511;
+  border: 2px solid #4d4033;
+  border-radius: 12px;
+  padding: 8px 18px;
+  margin-bottom: 8px;
+  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.earned-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.earned-amount {
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.earned-banner.gain {
+  border-color: #ffd56b;
+  box-shadow: 0 0 18px rgba(255, 213, 107, 0.35);
+}
+
+.earned-banner.gain .earned-amount {
+  color: #ffd56b;
+}
+
+.earned-banner.loss {
+  border-color: var(--danger);
+  box-shadow: 0 0 14px rgba(224, 82, 82, 0.3);
+}
+
+.earned-banner.loss .earned-amount {
+  color: var(--danger);
+}
+
+.earned-banner.pop {
+  animation: earnedPop 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+@keyframes earnedPop {
+  0% { transform: scale(0.9); }
+  45% { transform: scale(1.14); }
+  100% { transform: scale(1); }
 }
 
 .hand-detail {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -261,12 +314,14 @@ h2 {
 
 .shop-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }
 
 .shop-card {
+  position: relative;
+  overflow: visible;
   background: #1f1a15;
   border: 1px solid #493d31;
   border-radius: 12px;
@@ -275,6 +330,12 @@ h2 {
   flex-direction: column;
   justify-content: space-between;
   gap: 10px;
+  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.shop-card:hover {
+  border-color: #7d6750;
+  transform: translateY(-2px);
 }
 
 .shop-card h3 {
@@ -292,6 +353,58 @@ h2 {
   width: 100%;
   padding: 8px;
   font-size: 14px;
+}
+
+/* ===== 初期能力を選んだ時の豪華なエフェクト ===== */
+.shop-card.picked-fx {
+  animation: cardPickFlash 0.65s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  z-index: 10;
+}
+
+@keyframes cardPickFlash {
+  0% {
+    transform: scale(1);
+    border-color: #493d31;
+    box-shadow: 0 0 0 rgba(255, 213, 107, 0);
+  }
+  35% {
+    transform: scale(1.08);
+    border-color: #fff0a8;
+    background: #3a2d1b;
+    box-shadow:
+      0 0 28px rgba(255, 213, 107, 0.9),
+      inset 0 0 18px rgba(255, 232, 145, 0.45);
+  }
+  100% {
+    transform: scale(1);
+    border-color: #e5a93c;
+    box-shadow: 0 0 10px rgba(229, 169, 60, 0.35);
+  }
+}
+
+.spark-particle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #ffe066 50%, #e5a93c 100%);
+  box-shadow: 0 0 10px rgba(255, 224, 102, 0.95);
+  pointer-events: none;
+  z-index: 30;
+  animation: sparkBurst 0.65s ease-out forwards;
+}
+
+@keyframes sparkBurst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.2);
+  }
 }
 
 /* 右側：常時表示の確率パネル */
@@ -401,17 +514,19 @@ h2 {
 /* ===== 豪華なコイン取得エフェクト ===== */
 .floating-score {
   position: absolute;
-  top: 45%;
+  top: 42%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 36px;
+  font-size: 28px;
   font-weight: 900;
-  letter-spacing: 1px;
+  white-space: nowrap;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(20, 16, 12, 0.9);
+  border: 2px solid currentColor;
   pointer-events: none;
-  text-shadow:
-    0 2px 0 rgba(0, 0, 0, 0.9),
-    0 0 18px rgba(255, 213, 107, 0.95);
-  animation: floatUp 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+  animation: floatUp 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   z-index: 20;
 }
 
@@ -422,11 +537,11 @@ h2 {
   }
   20% {
     opacity: 1;
-    transform: translate(-50%, -55%) scale(1.3);
+    transform: translate(-50%, -60%) scale(1.18);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -165%) scale(1.05);
+    transform: translate(-50%, -180%) scale(1);
   }
 }
 
