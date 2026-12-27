@@ -30,8 +30,18 @@
       </header>
 
       <main>
+        <!-- 初期能力選択画面 -->
+        <section id="start-select-screen" class="panel">
+          <h2>初期能力を3つ選ぼう！</h2>
+          <p class="shop-sub">
+            好きな能力を3つ選んでからゲームスタート
+            （あと <strong id="select-remaining">3</strong> つ）
+          </p>
+          <div id="start-items" class="shop-grid"></div>
+        </section>
+
         <!-- プレイ画面 -->
-        <section id="play-screen" class="panel">
+        <section id="play-screen" class="panel hidden">
           <div class="bowl">
             <div class="dice-container">
               <div id="die-0" class="die"></div>
