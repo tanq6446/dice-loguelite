@@ -11,6 +11,7 @@ const state = {
   weightedSix: false,
   relics: [],
   rerollCost: 15,
+  startPicksLeft: 3,
 };
 
 // ショップに並ぶアイテム一覧
@@ -101,6 +102,10 @@ const bowlEl = document.querySelector(".bowl");
 const faceOddsListEl = document.getElementById("face-odds-list");
 const oddsListEl = document.getElementById("odds-list");
 
+const startSelectScreen = document.getElementById("start-select-screen");
+const startItemsEl = document.getElementById("start-items");
+const selectRemainingEl = document.getElementById("select-remaining");
+
 const playScreen = document.getElementById("play-screen");
 const shopScreen = document.getElementById("shop-screen");
 const gameoverScreen = document.getElementById("gameover-screen");
@@ -121,22 +126,57 @@ const diceEls = [
   document.getElementById("die-2"),
 ];
 
-// ゲーム開始時にランダムで能力を3つ付与する
-function grantStartingRelics(count = 3) {
-  const picked = [];
-  for (let i = 0; i < count; i++) {
-    const candidates = SHOP_POOL.filter(
-      (item) => !(item.once && state.relics.includes(item.name))
-    );
-    if (candidates.length === 0) break;
-    const choice = candidates[Math.floor(Math.random() * candidates.length)];
-    choice.apply();
-    picked.push(choice.name);
-  }
-  state.rollsLeft = state.maxRolls;
-  handNameEl.textContent = "初期能力を3つ獲得！";
-  handNameEl.style.color = "#e5a93c";
-  handDetailEl.textContent = `獲得：${picked.join(" / ")}`;
+// 初期能力の選択画面を描画する
+function renderStartSelect() {
+  state.startPicksLeft = 3;
+  selectRemainingEl.textContent = state.startPicksLeft;
+
+  startSelectScreen.classList.remove("hidden");
+  playScreen.classList.add("hidden");
+  shopScreen.classList.add("hidden");
+  gameoverScreen.classList.add("hidden");
+
+  startItemsEl.innerHTML = "";
+  SHOP_POOL.forEach((item) => {
+    const card = document.createElement("div");
+    card.className = "shop-card";
+    card.innerHTML = `
+      <div>
+        <h3>${item.name}</h3>
+        <p>${item.desc}</p>
+      </div>
+      <button class="btn primary price-btn">選ぶ</button>
+    `;
+
+    const pickBtn = card.querySelector("button");
+    pickBtn.addEventListener("click", () => {
+      if (state.startPicksLeft <= 0) return;
+      item.apply();
+      state.startPicksLeft -= 1;
+      selectRemainingEl.textContent = state.startPicksLeft;
+
+      // 1回限りの能力は選んだらボタンを無効化
+      if (item.once) {
+        pickBtn.disabled = true;
+        pickBtn.textContent = "選択済み";
+      }
+
+      if (state.startPicksLeft === 0) {
+        state.rollsLeft = state.maxRolls;
+        startSelectScreen.classList.add("hidden");
+        playScreen.classList.remove("hidden");
+        nextRoundBtn.classList.add("hidden");
+        rollBtn.disabled = false;
+
+        handNameEl.textContent = "ゲームスタート！";
+        handNameEl.style.color = "#e5a93c";
+        handDetailEl.textContent = `初期能力：${state.relics.join(" / ")}`;
+        updateHUD();
+      }
+    });
+
+    startItemsEl.appendChild(card);
+  });
 }
 
 function addRelic(name) {
@@ -184,7 +224,6 @@ function getFaceProbabilities() {
 function renderAllOdds() {
   const probs = getFaceProbabilities();
 
-  // 1個の目の出る確率（バー付き）
   let faceHtml = "";
   for (let face = 1; face <= 6; face++) {
     const pct = probs[face] * 100;
@@ -201,7 +240,6 @@ function renderAllOdds() {
   }
   faceOddsListEl.innerHTML = faceHtml;
 
-  // 3個の全通り(6×6×6=216通り)から役の確率を計算
   const totals = {
     pinzoro: 0,
     zorome: 0,
@@ -263,32 +301,26 @@ function evaluateHand(dice) {
   const sorted = [...dice].sort((a, b) => a - b);
   const [a, b, c] = sorted;
 
-  // ピンゾロ
   if (a === 1 && b === 1 && c === 1) {
     const base = 300 + state.pinzoroBonus;
     return { name: "ピンゾロ！", base, color: "#ff5c5c" };
   }
-  // ゾロ目
   if (a === b && b === c) {
     return { name: `${a}のゾロ目！`, base: 150 + a * 20, color: "#e5a93c" };
   }
-  // シゴロ
   if (a === 4 && b === 5 && c === 6) {
     return { name: "シゴロ！", base: 120, color: "#52c47c" };
   }
-  // ヒフミ
   if (a === 1 && b === 2 && c === 3) {
     if (state.hifumiReverse) {
       return { name: "ヒフミ返し！", base: 150, color: "#64b5f6" };
     }
     return { name: "ヒフミ…", base: -20, color: "#e05252" };
   }
-  // 通常の目（2つ同じ）
   if (a === b || b === c) {
     const eye = a === b ? c : a;
     return { name: `${eye}の目`, base: eye * 15, color: "#f5efe6" };
   }
-  // 目なし
   return {
     name: state.menashiBonus > 0 ? "目なし（残念賞）" : "目なし",
     base: state.menashiBonus,
@@ -302,7 +334,6 @@ function handleRoll() {
   rollBtn.disabled = true;
   diceEls.forEach((el) => el.classList.add("rolling"));
 
-  // 振っている間に目をランダムに切り替える演出
   const spinTimer = setInterval(() => {
     diceEls.forEach((el) => {
       renderDie(el, Math.floor(Math.random() * 6) + 1);
@@ -327,14 +358,13 @@ function handleRoll() {
     handNameEl.style.color = result.color;
     handDetailEl.textContent = `基礎 ${result.base} × 倍率 ${state.baseMult.toFixed(1)} = ${earned >= 0 ? "+" : ""}${earned} コイン`;
 
-    // エフェクト発火
     const scoreText = `${earned >= 0 ? "+" : ""}${earned}`;
     showFloatingScore(scoreText, result.color);
 
     if (earned >= 100) {
       bowlEl.classList.remove("glow-good");
       playScreen.classList.remove("shake");
-      void bowlEl.offsetWidth; // アニメーション再再生用
+      void bowlEl.offsetWidth;
       bowlEl.classList.add("glow-good");
       playScreen.classList.add("shake");
     }
@@ -443,15 +473,10 @@ function restartGame() {
   state.weightedSix = false;
   state.relics = [];
 
-  gameoverScreen.classList.add("hidden");
-  playScreen.classList.remove("hidden");
-  nextRoundBtn.classList.add("hidden");
-  rollBtn.disabled = false;
-
   renderRelics();
   renderAllOdds();
-  grantStartingRelics(3);
   updateHUD();
+  renderStartSelect();
 }
 
 rollBtn.addEventListener("click", handleRoll);
@@ -472,5 +497,5 @@ renderDie(diceEls[1], 2);
 renderDie(diceEls[2], 3);
 renderRelics();
 renderAllOdds();
-grantStartingRelics(3);
 updateHUD();
+renderStartSelect();
