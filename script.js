@@ -69,7 +69,7 @@ const SHOP_POOL = [
   {
     id: "weighted_six",
     name: "細工サイコロ(6)",
-    desc: "「6」が出やすくなる（確率アップ）",
+    desc: "「6」が出る確率が32%にアップ",
     cost: 70,
     once: true,
     apply: () => {
@@ -98,6 +98,7 @@ const handNameEl = document.getElementById("hand-name");
 const handDetailEl = document.getElementById("hand-detail");
 const activeRelicsEl = document.getElementById("active-relics");
 const bowlEl = document.querySelector(".bowl");
+const faceOddsListEl = document.getElementById("face-odds-list");
 const oddsListEl = document.getElementById("odds-list");
 
 const playScreen = document.getElementById("play-screen");
@@ -123,7 +124,7 @@ const diceEls = [
 function addRelic(name) {
   state.relics.push(name);
   renderRelics();
-  renderOdds();
+  renderAllOdds();
 }
 
 function renderRelics() {
@@ -161,9 +162,28 @@ function getFaceProbabilities() {
   return [0, p, p, p, p, p, p];
 }
 
-// 3個の全通り(6×6×6=216通り)から役の確率を正確に計算して表示
-function renderOdds() {
+// 右側パネル：各目の確率 ＋ 役の確率をまとめて描画
+function renderAllOdds() {
   const probs = getFaceProbabilities();
+
+  // 1個の目の出る確率（バー付き）
+  let faceHtml = "";
+  for (let face = 1; face <= 6; face++) {
+    const pct = probs[face] * 100;
+    const barWidth = Math.min(100, (pct / 40) * 100);
+    faceHtml += `
+      <div class="face-odds-row">
+        <span class="face-badge${face === 1 ? " pin" : ""}">${face}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width: ${barWidth.toFixed(1)}%"></div>
+        </div>
+        <span class="face-pct">${pct.toFixed(1)}%</span>
+      </div>
+    `;
+  }
+  faceOddsListEl.innerHTML = faceHtml;
+
+  // 3個の全通り(6×6×6=216通り)から役の確率を計算
   const totals = {
     pinzoro: 0,
     zorome: 0,
@@ -414,7 +434,7 @@ function restartGame() {
   handNameEl.style.color = "#f5efe6";
   handDetailEl.textContent = "1ラウンドに決められた回数だけ振ってノルマを目指せ";
   renderRelics();
-  renderOdds();
+  renderAllOdds();
   updateHUD();
 }
 
@@ -436,4 +456,4 @@ renderDie(diceEls[1], 2);
 renderDie(diceEls[2], 3);
 updateHUD();
 renderRelics();
-renderOdds();
+renderAllOdds();
